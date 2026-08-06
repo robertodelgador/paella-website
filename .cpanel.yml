@@ -5,3 +5,4 @@ deployment:
     - /bin/cp -r css $DEPLOYPATH
     - /bin/cp -r js $DEPLOYPATH
     - /bin/cp index.html $DEPLOYPATH
+    - /bin/cp -r genealogy $DEPLOYPATH
