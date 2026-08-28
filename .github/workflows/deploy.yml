@@ -1,24 +1,71 @@
 name: Deploy to cPanel
 
+# Publishes the site to https://paella.indelrue.com
+#
+# Triggered by every push to main (i.e. by merging a pull request), or
+# manually from the Actions tab via "Run workflow".
+#
+# Requires three repository secrets, set under
+#   Settings -> Secrets and variables -> Actions
+#     FTP_SERVER    e.g. ftp.indelrue.com
+#     FTP_USERNAME  the cPanel FTP account, often user@paella.indelrue.com
+#     FTP_PASSWORD  that account's password
+
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
 
+# Never let two deploys write to the webhost at the same time. Queue them
+# instead of cancelling, so an in-flight upload is always finished cleanly.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://paella.indelrue.com
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Deploy via FTP
+      # Fail with a readable message rather than a raw FTP error when a
+      # secret is missing or was never re-added after a rotation.
+      - name: Check FTP secrets are present
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          missing=""
+          if [ -z "$FTP_SERVER" ];   then missing="$missing FTP_SERVER"; fi
+          if [ -z "$FTP_USERNAME" ]; then missing="$missing FTP_USERNAME"; fi
+          if [ -z "$FTP_PASSWORD" ]; then missing="$missing FTP_PASSWORD"; fi
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing"
+            echo "Add them under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "All three FTP secrets are set."
+
+      - name: Deploy via FTPS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: paella.indelrue.com/
+          # Encrypted control + data channels. The old config used plain
+          # "ftp", which sent these credentials over the wire in cleartext.
+          # If the host turns out not to support TLS on port 21, the
+          # fallback is protocol: ftps-legacy (implicit TLS, usually 990).
+          protocol: ftps
           exclude: |
             **/.git*
             **/.git*/**
+            **/.claude/**
             .cpanel.yml
+            CLAUDE.md
+            **/*.md
