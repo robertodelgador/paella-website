@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "paella",
-      "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "5500", "--directory", "C:\\laragon\\www\\paella-website"],
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "5500"],
       "port": 5500
     }
   ]

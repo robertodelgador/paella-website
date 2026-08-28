@@ -1,0 +1,32 @@
+name: Verify
+
+# Runs on every pull request into main. Nothing here touches the webhost --
+# it only checks that the change is safe to publish, so a green tick means
+# the PR is ready to merge (and merging is what deploys).
+
+on:
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: JavaScript parses
+        run: |
+          # Skip genealogy/: it is a pre-built minified bundle, not source.
+          files=$(git ls-files '*.js' | grep -v '^genealogy/' || true)
+          if [ -z "$files" ]; then echo "No JS to check."; exit 0; fi
+          for f in $files; do
+            node --check "$f" && echo "ok  $f"
+          done
+
+      - name: Local asset references resolve
+        run: node .github/scripts/check-assets.mjs .
